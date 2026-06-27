@@ -1,0 +1,1002 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <title>割り勘アプリ</title>
+  <style>
+    *,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+    :root{
+      --bg:#f1f5f9;
+      --surface:#ffffff;
+      --primary:#5b4cf5;
+      --primary-mid:#7c6ff7;
+      --primary-light:#ede9fe;
+      --accent:#10b981;
+      --accent-light:#d1fae5;
+      --danger:#f43f5e;
+      --danger-light:#ffe4e6;
+      --warn:#f59e0b;
+      --warn-light:#fef3c7;
+      --text:#0f172a;
+      --text2:#475569;
+      --muted:#94a3b8;
+      --border:#e2e8f0;
+      --shadow-sm:0 1px 2px rgba(0,0,0,.06);
+      --shadow:0 2px 8px rgba(0,0,0,.07),0 1px 2px rgba(0,0,0,.04);
+      --shadow-lg:0 8px 24px rgba(0,0,0,.10),0 2px 6px rgba(0,0,0,.06);
+      --r:16px;--r-sm:10px;--tab:62px;--hdr:54px;
+    }
+    html,body{height:100%;overflow:hidden}
+    body{font-family:-apple-system,BlinkMacSystemFont,'Hiragino Sans','Yu Gothic UI','Segoe UI',sans-serif;
+      background:var(--bg);color:var(--text);display:flex;flex-direction:column;
+      -webkit-font-smoothing:antialiased}
+
+    /* ── Header ── */
+    .hdr{
+      background:var(--surface);
+      border-bottom:1px solid var(--border);
+      height:calc(var(--hdr) + env(safe-area-inset-top));
+      padding:env(safe-area-inset-top) 20px 0;
+      display:flex;align-items:center;gap:12px;flex-shrink:0;
+      position:relative;
+    }
+    .hdr::after{
+      content:'';position:absolute;bottom:0;left:0;right:0;height:1px;
+      background:linear-gradient(90deg,var(--primary-light),var(--border),var(--primary-light));
+    }
+    .hdr-logo{font-size:1.4rem;line-height:1}
+    .hdr-title{
+      flex:1;font-size:1rem;font-weight:800;
+      background:linear-gradient(135deg,var(--primary),var(--primary-mid));
+      -webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text;
+    }
+    .hdr-badge{
+      font-size:.7rem;font-weight:700;padding:3px 10px;border-radius:20px;
+      background:var(--primary-light);color:var(--primary);display:none;
+    }
+    .hdr-badge.show{display:inline-block}
+    .icon-btn{
+      background:var(--bg);border:none;width:36px;height:36px;border-radius:10px;
+      display:flex;align-items:center;justify-content:center;
+      font-size:1rem;cursor:pointer;color:var(--text2);
+      -webkit-tap-highlight-color:transparent;transition:background .15s;
+    }
+    .icon-btn:active{background:var(--border)}
+
+    /* ── Scroll ── */
+    .scroll{
+      flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;
+      overscroll-behavior-y:contain;
+      padding:20px 16px calc(var(--tab) + env(safe-area-inset-bottom) + 16px);
+    }
+
+    /* ── Tab bar ── */
+    .tabbar{
+      position:fixed;bottom:0;left:0;right:0;
+      height:calc(var(--tab) + env(safe-area-inset-bottom));
+      padding-bottom:env(safe-area-inset-bottom);
+      background:rgba(255,255,255,.92);
+      backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);
+      border-top:1px solid var(--border);
+      display:flex;z-index:100;
+    }
+    .tab{
+      flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;
+      gap:3px;border:none;background:none;cursor:pointer;
+      color:var(--muted);font-size:.62rem;font-weight:700;letter-spacing:.01em;
+      padding:6px 0 4px;-webkit-tap-highlight-color:transparent;
+      transition:color .2s;position:relative;
+    }
+    .tab .ti{
+      font-size:1.3rem;line-height:1;
+      transition:transform .2s;
+    }
+    .tab.on{color:var(--primary)}
+    .tab.on .ti{transform:scale(1.1)}
+    .tab::after{
+      content:'';position:absolute;top:0;left:50%;transform:translateX(-50%);
+      width:0;height:3px;background:var(--primary);border-radius:0 0 3px 3px;
+      transition:width .25s cubic-bezier(.34,1.56,.64,1);
+    }
+    .tab.on::after{width:28px}
+    .tab .dot{
+      position:absolute;top:7px;right:calc(50% - 18px);
+      width:7px;height:7px;background:var(--accent);
+      border-radius:50%;border:2px solid var(--surface);display:none;
+    }
+    .tab .dot.show{display:block}
+
+    /* ── Pages ── */
+    .page{display:none}.page.on{display:block}
+
+    /* ── Card ── */
+    .card{
+      background:var(--surface);border-radius:var(--r);
+      box-shadow:var(--shadow);padding:20px;margin-bottom:12px;
+    }
+    .card-ttl{
+      font-size:.68rem;font-weight:800;text-transform:uppercase;
+      letter-spacing:.1em;color:var(--muted);margin-bottom:16px;
+    }
+
+    /* ── Mode cards ── */
+    .mode-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:2px}
+    .mode-card{
+      padding:20px 14px 18px;border-radius:14px;
+      border:2px solid var(--border);background:var(--surface);
+      cursor:pointer;text-align:center;
+      transition:border-color .2s,background .2s,transform .15s,box-shadow .2s;
+      -webkit-tap-highlight-color:transparent;
+    }
+    .mode-card:active{transform:scale(.97)}
+    .mode-card.sel{
+      border-color:var(--primary);
+      background:linear-gradient(145deg,#f5f3ff,#ede9fe);
+      box-shadow:0 0 0 4px rgba(91,76,245,.08);
+    }
+    .mode-card .mc-icon{font-size:2.2rem;margin-bottom:8px;display:block;line-height:1}
+    .mode-card .mc-name{font-size:.92rem;font-weight:800;color:var(--text2);margin-bottom:4px}
+    .mode-card.sel .mc-name{color:var(--primary)}
+    .mode-card .mc-desc{font-size:.7rem;color:var(--muted);line-height:1.5}
+
+    /* ── Fields ── */
+    .field{margin-bottom:16px}
+    .field label{
+      display:flex;align-items:center;gap:5px;
+      font-size:.78rem;font-weight:700;color:var(--text2);margin-bottom:7px;
+    }
+    .field label .lico{font-size:.9rem;opacity:.7}
+    input[type=text],input[type=number]{
+      width:100%;padding:14px 16px;
+      border:1.5px solid var(--border);border-radius:var(--r-sm);
+      font-size:16px;color:var(--text);background:#fff;
+      appearance:none;-webkit-appearance:none;outline:none;font-family:inherit;
+      transition:border-color .15s,box-shadow .15s;
+    }
+    input::placeholder{color:var(--muted)}
+    input:focus{
+      border-color:var(--primary);
+      box-shadow:0 0 0 3px rgba(91,76,245,.12);
+    }
+
+    /* ── Stepper ── */
+    .stepper{
+      display:flex;align-items:center;
+      background:var(--bg);border-radius:var(--r-sm);
+      border:1.5px solid var(--border);overflow:hidden;
+    }
+    .stepper button{
+      width:54px;height:52px;border:none;background:none;
+      font-size:1.4rem;font-weight:400;color:var(--primary);
+      cursor:pointer;-webkit-tap-highlight-color:transparent;flex-shrink:0;
+      transition:background .12s;
+    }
+    .stepper button:active{background:var(--primary-light)}
+    .stepper .sv{
+      flex:1;text-align:center;font-size:1.5rem;font-weight:900;
+      color:var(--text);line-height:52px;
+      border-left:1px solid var(--border);border-right:1px solid var(--border);
+    }
+
+    /* ── Ratio rows ── */
+    .ratio-grid{display:flex;flex-direction:column;gap:8px}
+    .ratio-row{
+      display:flex;align-items:center;gap:10px;
+      background:var(--bg);border-radius:var(--r-sm);padding:8px 10px;
+    }
+    .ratio-label-badge{
+      width:34px;height:34px;border-radius:50%;
+      display:flex;align-items:center;justify-content:center;
+      font-weight:800;font-size:.88rem;color:#fff;flex-shrink:0;
+      box-shadow:0 2px 6px rgba(0,0,0,.2);
+    }
+    .ratio-row input[type=text]{
+      max-width:110px;padding:10px 12px;font-size:15px;
+      background:#fff;border-radius:8px;
+    }
+    .ratio-row input[type=number]{
+      padding:10px 12px;font-size:16px;
+      background:#fff;border-radius:8px;
+    }
+    .ratio-hint{
+      font-size:.72rem;color:var(--muted);text-align:center;margin-top:2px;
+      font-weight:600;
+    }
+
+    /* ── Buttons ── */
+    .btn{
+      display:inline-flex;align-items:center;justify-content:center;gap:7px;
+      padding:15px 20px;border:none;border-radius:var(--r-sm);
+      font-size:1rem;font-weight:700;cursor:pointer;
+      transition:opacity .15s,transform .12s,box-shadow .15s;
+      -webkit-tap-highlight-color:transparent;font-family:inherit;letter-spacing:.01em;
+    }
+    .btn:active{transform:scale(.97);opacity:.9}
+    .btn-p{
+      background:linear-gradient(135deg,var(--primary),var(--primary-mid));
+      color:#fff;width:100%;
+      box-shadow:0 4px 14px rgba(91,76,245,.35);
+    }
+    .btn-p:active{box-shadow:0 2px 6px rgba(91,76,245,.25)}
+    .btn-s{
+      background:var(--bg);color:var(--primary);
+      border:1.5px solid var(--border);width:100%;
+    }
+    .btn-sm{padding:8px 14px;font-size:.84rem;font-weight:700;border-radius:8px;width:auto}
+    .btn-danger{
+      background:transparent;color:var(--danger);
+      border:1.5px solid var(--danger-light);
+    }
+    .btn-danger:active{background:var(--danger-light)}
+
+    /* ── Info bar ── */
+    .info-bar{
+      display:flex;align-items:center;gap:12px;
+      border-radius:12px;padding:13px 15px;margin-bottom:14px;
+    }
+    .info-bar.ok{background:var(--primary-light)}
+    .info-bar.ng{background:var(--warn-light)}
+    .info-bar .ib-icon{font-size:1.4rem;flex-shrink:0;line-height:1}
+    .info-bar .ib-name{font-weight:800;font-size:.95rem}
+    .info-bar.ok .ib-name{color:var(--primary)}
+    .info-bar.ng .ib-name{color:var(--warn)}
+    .info-bar .ib-sub{font-size:.76rem;color:var(--text2);margin-top:2px}
+
+    /* ── Participant chips ── */
+    .p-chips{display:flex;flex-wrap:wrap;gap:8px;padding:4px 0}
+    .p-chip{
+      display:inline-flex;align-items:center;gap:5px;
+      padding:8px 14px;border-radius:24px;border:1.5px solid var(--border);
+      background:var(--bg);font-size:.85rem;font-weight:700;
+      cursor:pointer;-webkit-tap-highlight-color:transparent;
+      user-select:none;transition:all .15s;color:var(--text2);
+    }
+    .p-chip input{display:none}
+    .p-chip.chk{
+      border-color:var(--primary);background:var(--primary-light);color:var(--primary);
+    }
+    .p-badge{
+      width:20px;height:20px;border-radius:50%;
+      display:inline-flex;align-items:center;justify-content:center;
+      font-size:.68rem;font-weight:800;color:#fff;flex-shrink:0;
+    }
+
+    /* ── Expense list ── */
+    .list{display:flex;flex-direction:column;gap:8px}
+    .li{
+      display:flex;align-items:center;padding:13px 15px;
+      background:var(--bg);border-radius:var(--r-sm);gap:10px;
+    }
+    .li-main{flex:1;min-width:0}
+    .li-name{font-weight:700;font-size:.95rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+    .li-sub{font-size:.75rem;color:var(--text2);margin-top:3px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+    .li-amt{font-weight:900;font-size:1rem;color:var(--primary);white-space:nowrap;padding-right:2px}
+
+    /* ── Empty state ── */
+    .empty{text-align:center;color:var(--muted);padding:28px 0 20px}
+    .empty .ei{font-size:2.4rem;margin-bottom:8px;display:block;opacity:.6}
+    .empty p{font-size:.88rem;font-weight:500}
+
+    /* ── Result: total bar ── */
+    .total-bar{
+      background:linear-gradient(135deg,var(--primary),#7c3aed);
+      color:#fff;border-radius:14px;padding:20px;margin-bottom:16px;
+      display:flex;justify-content:space-between;align-items:flex-end;
+      box-shadow:0 6px 20px rgba(91,76,245,.3);
+    }
+    .total-bar .tl{font-size:.75rem;font-weight:600;opacity:.75;margin-bottom:4px}
+    .total-bar .tv{font-size:2rem;font-weight:900;line-height:1}
+    .total-bar .tv small{font-size:1.1rem;font-weight:600;margin-left:2px}
+
+    /* ── Result: balance grid ── */
+    .bal-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:8px;margin-bottom:4px}
+    .bal-item{
+      border-radius:12px;padding:13px 12px;text-align:center;
+    }
+    .bal-item.pos{background:var(--accent-light)}
+    .bal-item.neg{background:var(--danger-light)}
+    .bal-item.zero{background:var(--bg)}
+    .bal-item .bi-name{
+      font-size:.82rem;font-weight:700;margin-bottom:6px;
+      display:flex;align-items:center;justify-content:center;gap:5px;
+    }
+    .bal-item .bi-amt{font-size:1.2rem;font-weight:900;line-height:1}
+    .bal-item.pos .bi-amt{color:var(--accent)}
+    .bal-item.neg .bi-amt{color:var(--danger)}
+    .bal-item.zero .bi-amt{color:var(--muted)}
+    .bal-item .bi-lbl{font-size:.68rem;color:var(--muted);margin-top:4px;font-weight:600}
+
+    /* ── Result: r-row (detail rows) ── */
+    .r-row{
+      display:flex;align-items:center;justify-content:space-between;
+      padding:12px 0;border-bottom:1px solid var(--border);
+    }
+    .r-row:last-child{border:none}
+    .r-row .rl{font-size:.86rem;color:var(--text2);line-height:1.4}
+    .r-row .rv{font-size:1rem;font-weight:800;text-align:right}
+    .r-row .rv.g{color:var(--accent)}
+    .r-row .rv.r{color:var(--danger)}
+
+    /* ── Result: settlements ── */
+    .settle{
+      display:flex;align-items:center;gap:0;
+      background:var(--bg);border-radius:12px;
+      margin-bottom:8px;overflow:hidden;
+      border:1px solid var(--border);
+    }
+    .settle .sf,.settle .st{
+      flex:1;display:flex;align-items:center;gap:7px;
+      padding:13px 14px;font-weight:700;font-size:.9rem;min-width:0;overflow:hidden;
+    }
+    .settle .st{justify-content:flex-end}
+    .settle .sa{
+      flex-shrink:0;color:var(--primary);
+      display:flex;flex-direction:column;align-items:center;gap:2px;
+      padding:10px 8px;background:var(--primary-light);
+    }
+    .settle .sa-arrow{font-size:1rem;font-weight:900}
+    .settle .sa-amt{font-size:.78rem;font-weight:900;color:var(--primary);white-space:nowrap}
+
+    /* ── Debtor cards ── */
+    .debtor-card{
+      border-radius:12px;overflow:hidden;margin-bottom:10px;
+      border:1.5px solid var(--danger-light);
+    }
+    .debtor-card:last-child{margin-bottom:0}
+    .debtor-header{
+      display:flex;align-items:center;gap:10px;
+      background:var(--danger-light);padding:12px 15px;
+    }
+    .debtor-name{font-weight:800;font-size:.95rem;flex:1;color:var(--text)}
+    .debtor-total{font-weight:900;font-size:1rem;color:var(--danger);white-space:nowrap}
+    .debt-row{
+      display:flex;align-items:center;justify-content:space-between;
+      padding:12px 15px;border-top:1px solid #fecdd3;background:#fff;
+    }
+    .debt-row-left{display:flex;align-items:center;gap:7px;font-weight:600;font-size:.9rem}
+    .debt-amt{font-weight:900;font-size:1rem;color:var(--primary)}
+
+    /* ── Person badge ── */
+    .person-badge{
+      width:24px;height:24px;border-radius:50%;
+      display:inline-flex;align-items:center;justify-content:center;
+      font-size:.72rem;font-weight:800;color:#fff;flex-shrink:0;
+    }
+
+    /* ── Section label ── */
+    .sec-lbl{
+      font-size:.7rem;font-weight:800;text-transform:uppercase;
+      letter-spacing:.1em;color:var(--muted);margin-bottom:12px;margin-top:2px;
+    }
+
+    /* ── Notice ── */
+    .notice{
+      font-size:.8rem;color:var(--text2);background:var(--warn-light);
+      border-radius:8px;padding:10px 13px;line-height:1.6;margin-bottom:12px;
+      border-left:3px solid var(--warn);
+    }
+
+    /* ── Divider ── */
+    .div{height:1px;background:var(--border);margin:4px 0 12px}
+
+    /* ── Row util ── */
+    .row{display:flex;gap:10px}.row>*{flex:1}
+
+    /* ── Desktop ── */
+    @media(min-width:700px){
+      .tabbar{display:none}
+      html,body{overflow:auto;height:auto}
+      .scroll{padding-bottom:28px;overflow:visible}
+      .layout{display:grid;grid-template-columns:1fr 1fr;gap:14px;max-width:860px;margin:0 auto}
+      .layout .s2{grid-column:1/-1}
+      .page{display:block!important}
+      .scroll{padding:20px}
+      body{overflow:auto}
+    }
+  </style>
+</head>
+<body>
+
+<header class="hdr">
+  <span class="hdr-logo">🍻</span>
+  <span class="hdr-title">割り勘アプリ</span>
+  <span class="hdr-badge" id="mode-badge"></span>
+  <button class="icon-btn" onclick="doReset()" title="リセット">🗑️</button>
+</header>
+
+<div class="scroll" id="scroll">
+<div class="layout">
+
+<!-- ====== 設定 ====== -->
+<div class="page on s2" id="p-setup">
+
+  <div class="card">
+    <div class="card-ttl">割り勘タイプを選ぶ</div>
+    <div class="mode-grid">
+      <div class="mode-card" id="mc-coord" onclick="selectMode('coordinator')">
+        <span class="mc-icon">🎯</span>
+        <div class="mc-name">調整型</div>
+        <div class="mc-desc">1人が立て替えて<br>他が払い戻す</div>
+      </div>
+      <div class="mode-card" id="mc-ratio" onclick="selectMode('ratio')">
+        <span class="mc-icon">⚖️</span>
+        <div class="mc-name">比率指定型</div>
+        <div class="mc-desc">各自の負担割合を<br>設定して分担</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 調整型設定 -->
+  <div class="card" id="setup-coord" style="display:none">
+    <div class="card-ttl">調整型の設定</div>
+    <div class="field">
+      <label><span class="lico">👤</span>調整役の名前（立て替える人）</label>
+      <input id="coordName" type="text" placeholder="例：田中" maxlength="20" autocomplete="off">
+    </div>
+    <div class="field">
+      <label><span class="lico">👥</span>参加人数（調整役を含む）</label>
+      <div class="stepper">
+        <button onclick="chgCount(-1)">−</button>
+        <div class="sv" id="coordCount">3</div>
+        <button onclick="chgCount(+1)">＋</button>
+      </div>
+    </div>
+    <button class="btn btn-p" onclick="saveCoord()">この設定で始める</button>
+  </div>
+
+  <!-- 比率指定型設定 -->
+  <div class="card" id="setup-ratio" style="display:none">
+    <div class="card-ttl">比率指定型の設定</div>
+    <div class="field">
+      <label><span class="lico">👥</span>参加人数</label>
+      <div class="stepper">
+        <button onclick="chgRatioCount(-1)">−</button>
+        <div class="sv" id="ratioCount">3</div>
+        <button onclick="chgRatioCount(+1)">＋</button>
+      </div>
+    </div>
+    <div class="field">
+      <label><span class="lico">📊</span>各自の名前と負担比率</label>
+      <div class="ratio-grid" id="ratioGrid"></div>
+      <div class="ratio-hint">比率は相対値です。上司:2・部下:1 なら上司が2倍負担します。</div>
+    </div>
+    <button class="btn btn-p" onclick="saveRatio()">この設定で始める</button>
+  </div>
+
+  <!-- 設定済み -->
+  <div class="card" id="setup-done" style="display:none">
+    <div class="card-ttl">現在の設定</div>
+    <div id="setup-done-body"></div>
+    <div style="margin-top:16px">
+      <button class="btn btn-s" onclick="editSetup()">⚙️ 設定を変更する</button>
+    </div>
+  </div>
+
+</div>
+
+<!-- ====== 支出追加 ====== -->
+<div class="page s2" id="p-add">
+  <div class="info-bar ng" id="add-bar">
+    <div class="ib-icon">⚠️</div>
+    <div><div class="ib-name">先に設定してください</div>
+      <div class="ib-sub">設定タブからタイプと人数を入力</div></div>
+  </div>
+  <div class="card">
+    <div class="card-ttl">支出を追加</div>
+    <div class="field">
+      <label><span class="lico">📝</span>内容</label>
+      <input id="expDesc" type="text" placeholder="例：居酒屋、タクシー代" autocomplete="off">
+    </div>
+    <div class="field">
+      <label><span class="lico">💴</span>金額（円）</label>
+      <input id="expAmt" type="number" placeholder="0" min="1" inputmode="numeric">
+    </div>
+
+    <!-- 調整型：参加人数 -->
+    <div id="add-coord-opts" style="display:none">
+      <div class="field">
+        <label>
+          <span class="lico">🚶</span>この支出の参加人数
+          <span style="font-weight:500;color:var(--muted);font-size:.72rem">（途中退室時に変更）</span>
+        </label>
+        <div class="stepper">
+          <button onclick="chgExpCount(-1)">−</button>
+          <div class="sv" id="expCountDisp">3</div>
+          <button onclick="chgExpCount(+1)">＋</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 比率型：参加者・支払い者 -->
+    <div id="add-ratio-opts" style="display:none">
+      <div class="field">
+        <label>
+          <span class="lico">✅</span>参加した人
+          <span style="font-weight:500;color:var(--muted);font-size:.72rem">（途中退室はチェックを外す）</span>
+        </label>
+        <div class="p-chips" id="presenceChips"></div>
+      </div>
+      <div class="field">
+        <label><span class="lico">💳</span>誰が支払ったか</label>
+        <div class="p-chips" id="payerChips"></div>
+      </div>
+    </div>
+
+    <button class="btn btn-p" onclick="addExpense()">＋ 支出を追加</button>
+  </div>
+</div>
+
+<!-- ====== 履歴 ====== -->
+<div class="page s2" id="p-list">
+  <div class="card">
+    <div class="card-ttl">支出一覧</div>
+    <div class="list" id="expList">
+      <div class="empty"><span class="ei">🧾</span><p>まだ支出がありません</p></div>
+    </div>
+  </div>
+</div>
+
+<!-- ====== 精算 ====== -->
+<div class="page s2" id="p-result">
+  <div id="resultArea">
+    <div class="card">
+      <div class="empty"><span class="ei">📊</span><p>設定と支出を追加してください</p></div>
+    </div>
+  </div>
+</div>
+
+</div>
+</div>
+
+<nav class="tabbar">
+  <button class="tab on" onclick="sw('setup',this)"><span class="ti">⚙️</span><span>設定</span></button>
+  <button class="tab"    onclick="sw('add',this)"><span class="ti">➕</span><span>支出追加</span></button>
+  <button class="tab"    onclick="sw('list',this)"><span class="ti">🧾</span><span>履歴</span><span class="dot" id="d-list"></span></button>
+  <button class="tab"    onclick="sw('result',this)"><span class="ti">💰</span><span>精算</span><span class="dot" id="d-result"></span></button>
+</nav>
+
+<script>
+const CLR=['#6366f1','#10b981','#f59e0b','#ef4444','#8b5cf6','#ec4899','#14b8a6','#f97316','#06b6d4','#84cc16'];
+const c=i=>CLR[i%CLR.length];
+const L=i=>String.fromCharCode(65+i);
+
+let mode=null,coordName='',count=3,persons=[],expenses=[],expCount=3,expPayer=0,setupDone=false;
+let _coordCount=3,_ratioCount=3;
+
+// ── Persist ──
+function save(){localStorage.setItem('wk6',JSON.stringify({mode,coordName,count,persons,expenses,setupDone}))}
+function load(){
+  try{
+    const d=JSON.parse(localStorage.getItem('wk6')||'null');
+    if(!d)return;
+    mode=d.mode;coordName=d.coordName||'';count=d.count||3;
+    persons=d.persons||[];expenses=d.expenses||[];setupDone=!!d.setupDone;
+  }catch(e){}
+}
+
+// ── Tab ──
+function sw(name,btn){
+  document.querySelectorAll('.page').forEach(p=>p.classList.remove('on'));
+  document.querySelectorAll('.tab').forEach(b=>b.classList.remove('on'));
+  document.getElementById('p-'+name).classList.add('on');
+  btn.classList.add('on');
+  document.getElementById('scroll').scrollTop=0;
+}
+function updBadge(){
+  const has=expenses.length>0;
+  document.getElementById('d-list').classList.toggle('show',has);
+  document.getElementById('d-result').classList.toggle('show',has);
+}
+function updHeaderBadge(){
+  const el=document.getElementById('mode-badge');
+  if(!setupDone){el.classList.remove('show');return;}
+  el.textContent=mode==='coordinator'?`🎯 ${coordName}`:`⚖️ 比率 ${count}人`;
+  el.classList.add('show');
+}
+
+// ── Mode ──
+function selectMode(m){
+  mode=m;
+  document.getElementById('mc-coord').classList.toggle('sel',m==='coordinator');
+  document.getElementById('mc-ratio').classList.toggle('sel',m==='ratio');
+  document.getElementById('setup-coord').style.display=m==='coordinator'?'block':'none';
+  document.getElementById('setup-ratio').style.display=m==='ratio'?'block':'none';
+  document.getElementById('setup-done').style.display='none';
+  if(m==='ratio')renderRatioGrid();
+}
+
+// ── Count ──
+function chgCount(d){_coordCount=Math.max(2,Math.min(20,_coordCount+d));document.getElementById('coordCount').textContent=_coordCount}
+function chgRatioCount(d){_ratioCount=Math.max(2,Math.min(10,_ratioCount+d));document.getElementById('ratioCount').textContent=_ratioCount;renderRatioGrid()}
+function renderRatioGrid(){
+  const g=document.getElementById('ratioGrid');
+  const oldL=[...g.querySelectorAll('.rl-name')].map(el=>el.value);
+  const oldR=[...g.querySelectorAll('.rl-ratio')].map(el=>parseFloat(el.value)||1);
+  g.innerHTML=Array.from({length:_ratioCount},(_,i)=>`
+    <div class="ratio-row">
+      <div class="ratio-label-badge" style="background:${c(i)}">${L(i)}</div>
+      <input class="rl-name" type="text" placeholder="名前（任意）" value="${esc(oldL[i]||'')}" maxlength="10">
+      <input class="rl-ratio" type="number" placeholder="比率" value="${oldR[i]||1}" min="1" step="1" inputmode="numeric">
+    </div>`).join('');
+}
+
+// ── Save setup ──
+function saveCoord(){
+  const name=document.getElementById('coordName').value.trim();
+  if(!name){showToast('調整役の名前を入力してください');return;}
+  coordName=name;count=_coordCount;persons=[];setupDone=true;
+  expCount=count;document.getElementById('expCountDisp').textContent=count;
+  renderSetupDone();renderAddBar();renderResult();updHeaderBadge();save();
+  showToast('設定を保存しました ✓');
+}
+function saveRatio(){
+  const labels=[...document.querySelectorAll('.rl-name')].map(el=>el.value.trim());
+  const ratios=[...document.querySelectorAll('.rl-ratio')].map(el=>parseFloat(el.value)||1);
+  if(ratios.some(r=>r<=0)){showToast('比率は1以上を入力してください');return;}
+  count=_ratioCount;
+  persons=Array.from({length:count},(_,i)=>({label:labels[i]||L(i),ratio:ratios[i]}));
+  coordName='';setupDone=true;
+  renderSetupDone();renderAddBar();renderPresenceChips();renderPayerChips();renderResult();updHeaderBadge();save();
+  showToast('設定を保存しました ✓');
+}
+
+function renderSetupDone(){
+  const wrap=document.getElementById('setup-done');
+  const body=document.getElementById('setup-done-body');
+  if(!setupDone){wrap.style.display='none';return;}
+  wrap.style.display='block';
+  document.getElementById('setup-coord').style.display='none';
+  document.getElementById('setup-ratio').style.display='none';
+  if(mode==='coordinator'){
+    body.innerHTML=`
+      <div class="r-row"><div class="rl">タイプ</div><div class="rv">🎯 調整型</div></div>
+      <div class="r-row"><div class="rl">調整役</div><div class="rv">${esc(coordName)}</div></div>
+      <div class="r-row"><div class="rl">参加人数</div><div class="rv">${count}人</div></div>`;
+  } else {
+    const rstr=persons.map((p,i)=>`<span style="display:inline-flex;align-items:center;gap:4px">
+      <span class="person-badge" style="background:${c(i)}">${L(i)}</span>${esc(p.label)} <b>${p.ratio}</b></span>`).join(' ／ ');
+    body.innerHTML=`
+      <div class="r-row"><div class="rl">タイプ</div><div class="rv">⚖️ 比率指定型</div></div>
+      <div class="r-row"><div class="rl">参加人数</div><div class="rv">${count}人</div></div>
+      <div class="r-row" style="flex-wrap:wrap;gap:6px 4px">
+        <div class="rl" style="width:100%;margin-bottom:4px">負担比率</div>${rstr}</div>`;
+  }
+}
+
+function editSetup(){
+  setupDone=false;expenses=[];
+  document.getElementById('setup-done').style.display='none';
+  if(mode==='coordinator'){
+    document.getElementById('setup-coord').style.display='block';
+    document.getElementById('coordName').value=coordName;
+    _coordCount=count;document.getElementById('coordCount').textContent=count;
+  } else {
+    document.getElementById('setup-ratio').style.display='block';
+    _ratioCount=count;document.getElementById('ratioCount').textContent=count;
+    renderRatioGrid();
+    setTimeout(()=>{
+      [...document.querySelectorAll('.rl-name')].forEach((el,i)=>{el.value=persons[i]?.label||'';});
+      [...document.querySelectorAll('.rl-ratio')].forEach((el,i)=>{el.value=persons[i]?.ratio||1;});
+    },0);
+  }
+  renderAddBar();renderExpenses();renderResult();updBadge();updHeaderBadge();save();
+}
+
+// ── Add bar ──
+function renderAddBar(){
+  const bar=document.getElementById('add-bar');
+  const co=document.getElementById('add-coord-opts');
+  const ro=document.getElementById('add-ratio-opts');
+  co.style.display='none';ro.style.display='none';
+  if(!setupDone){
+    bar.className='info-bar ng';
+    bar.innerHTML=`<div class="ib-icon">⚠️</div><div><div class="ib-name">先に設定してください</div><div class="ib-sub">設定タブからタイプと人数を入力</div></div>`;
+    return;
+  }
+  if(mode==='coordinator'){
+    bar.className='info-bar ok';
+    bar.innerHTML=`<div class="ib-icon">🎯</div><div><div class="ib-name">${esc(coordName)} が調整役</div><div class="ib-sub">${count}人で割り勘</div></div>`;
+    co.style.display='block';expCount=count;document.getElementById('expCountDisp').textContent=count;
+  } else {
+    bar.className='info-bar ok';
+    const rstr=persons.map(p=>`${esc(p.label)}:${p.ratio}`).join(' / ');
+    bar.innerHTML=`<div class="ib-icon">⚖️</div><div><div class="ib-name">比率: ${rstr}</div><div class="ib-sub">${count}人で比率割り</div></div>`;
+    ro.style.display='block';renderPresenceChips();renderPayerChips();
+  }
+}
+
+function chgExpCount(d){expCount=Math.max(1,Math.min(count,expCount+d));document.getElementById('expCountDisp').textContent=expCount}
+
+// ── Chips ──
+function renderPresenceChips(){
+  const el=document.getElementById('presenceChips');
+  if(!persons.length){el.innerHTML='';return;}
+  el.innerHTML=persons.map((p,i)=>`
+    <label class="p-chip chk">
+      <input type="checkbox" checked onchange="this.closest('.p-chip').classList.toggle('chk',this.checked)">
+      <span class="p-badge" style="background:${c(i)}">${L(i)}</span>${esc(p.label)}
+    </label>`).join('');
+}
+function renderPayerChips(){
+  const el=document.getElementById('payerChips');
+  if(!persons.length){el.innerHTML='';return;}
+  expPayer=0;
+  el.innerHTML=persons.map((p,i)=>`
+    <label class="p-chip ${i===0?'chk':''}">
+      <input type="radio" name="payerR" value="${i}" ${i===0?'checked':''}
+        onchange="expPayer=${i};document.querySelectorAll('[name=payerR]').forEach((r,j)=>r.closest('.p-chip').classList.toggle('chk',j===${i}))">
+      <span class="p-badge" style="background:${c(i)}">${L(i)}</span>${esc(p.label)}
+    </label>`).join('');
+}
+
+// ── Add expense ──
+function addExpense(){
+  if(!setupDone)return showToast('先に設定を完了してください');
+  const desc=document.getElementById('expDesc').value.trim();
+  const amount=parseFloat(document.getElementById('expAmt').value);
+  if(!desc)return showToast('内容を入力してください');
+  if(!amount||amount<=0)return showToast('金額を入力してください');
+  let exp={id:Date.now(),desc,amount};
+  if(mode==='coordinator'){
+    exp.participants=expCount;
+  } else {
+    const present=[...document.querySelectorAll('#presenceChips input[type=checkbox]')].map(cb=>cb.checked);
+    if(!present.some(Boolean))return showToast('参加者を選択してください');
+    exp.present=present;exp.paidBy=expPayer;
+  }
+  expenses.push(exp);
+  document.getElementById('expDesc').value='';
+  document.getElementById('expAmt').value='';
+  document.querySelectorAll('#presenceChips input[type=checkbox]').forEach(cb=>{cb.checked=true;cb.closest('.p-chip').classList.add('chk');});
+  renderExpenses();renderResult();updBadge();save();
+  showToast('追加しました ✓');
+}
+function removeExpense(id){
+  expenses=expenses.filter(e=>e.id!==id);
+  renderExpenses();renderResult();updBadge();save();
+}
+function renderExpenses(){
+  const el=document.getElementById('expList');
+  if(!expenses.length){el.innerHTML='<div class="empty"><span class="ei">🧾</span><p>まだ支出がありません</p></div>';return;}
+  el.innerHTML=expenses.map(exp=>{
+    let sub='';
+    if(mode==='coordinator'){
+      sub=`👥 ${exp.participants}人参加 ／ 1人あたり ${Math.ceil(exp.amount/exp.participants).toLocaleString()}円`;
+    } else {
+      const payer=persons[exp.paidBy];
+      const present=exp.present.map((ok,i)=>ok?persons[i].label:'').filter(Boolean).join('・');
+      sub=`💳 ${payer?.label}が支払 ／ 参加: ${present}`;
+    }
+    return `<div class="li">
+      <div class="li-main">
+        <div class="li-name">${esc(exp.desc)}</div>
+        <div class="li-sub">${sub}</div>
+      </div>
+      <div class="li-amt">${exp.amount.toLocaleString()}円</div>
+      <button class="btn btn-sm btn-danger" onclick="removeExpense(${exp.id})">削除</button>
+    </div>`;
+  }).join('');
+}
+
+// ── Result ──
+function renderResult(){
+  const area=document.getElementById('resultArea');
+  if(!setupDone||!expenses.length){
+    area.innerHTML=`<div class="card"><div class="empty"><span class="ei">📊</span><p>${!setupDone?'設定タブからタイプを選んでください':'支出を追加してください'}</p></div></div>`;return;
+  }
+  if(mode==='coordinator')renderCoordResult(area);
+  else renderRatioResult(area);
+}
+
+function renderCoordResult(area){
+  const total=expenses.reduce((s,e)=>s+e.amount,0);
+  const allSame=expenses.every(e=>e.participants===count);
+  const expRows=expenses.map(e=>`
+    <div class="r-row">
+      <div class="rl">${esc(e.desc)}<br><span style="font-size:.72rem;color:var(--muted)">${e.participants}人参加</span></div>
+      <div class="rv">${Math.ceil(e.amount/e.participants).toLocaleString()}円<small style="font-weight:500;font-size:.78rem">/人</small></div>
+    </div>`).join('');
+  const minP=Math.min(...expenses.map(e=>e.participants));
+  const numLeft=count-minP;
+  const fullCost=expenses.reduce((s,e)=>s+e.amount/e.participants,0);
+  const earlyLeaverCost=expenses.filter(e=>e.participants===count).reduce((s,e)=>s+e.amount/e.participants,0);
+  let sumHtml='';
+  if(allSame){
+    const pp=Math.ceil(total/count);
+    sumHtml=`
+      <div class="r-row"><div class="rl">1人あたり</div><div class="rv">${pp.toLocaleString()}円</div></div>
+      <div class="r-row"><div class="rl">${esc(coordName)}が受け取る合計</div><div class="rv g">${(pp*(count-1)).toLocaleString()}円</div></div>`;
+  } else {
+    sumHtml=`
+      <div class="notice">💡 途中退室あり：参加人数が異なる支出があります。</div>
+      ${numLeft>0?`<div class="r-row">
+        <div class="rl">途中退室した人（${numLeft}人）<br><span style="font-size:.72rem">一部の支出に参加</span></div>
+        <div class="rv r">${Math.ceil(earlyLeaverCost).toLocaleString()}円/人</div>
+      </div>`:''}
+      <div class="r-row">
+        <div class="rl">最後まで参加した人（${minP}人）</div>
+        <div class="rv">${Math.ceil(fullCost).toLocaleString()}円/人</div>
+      </div>
+      <div class="r-row">
+        <div class="rl">${esc(coordName)}が受け取る合計</div>
+        <div class="rv g">${Math.ceil(numLeft>0?earlyLeaverCost*numLeft+fullCost*(minP-1):fullCost*(count-1)).toLocaleString()}円</div>
+      </div>`;
+  }
+  area.innerHTML=`
+    <div class="card">
+      <div class="total-bar">
+        <div><div class="tl">合計支出</div><div class="tv">${total.toLocaleString()}<small>円</small></div></div>
+        <div style="text-align:right"><div class="tl">参加人数</div><div class="tv">${count}<small>人</small></div></div>
+      </div>
+      <div class="sec-lbl">精算まとめ</div>${sumHtml}
+    </div>
+    <div class="card">
+      <div class="sec-lbl">支出内訳</div>${expRows}
+    </div>`;
+}
+
+function renderRatioResult(area){
+  const total=expenses.reduce((s,e)=>s+e.amount,0);
+  const bal=persons.map(()=>0);
+  expenses.forEach(exp=>{
+    bal[exp.paidBy]+=exp.amount;
+    const prs=exp.present.reduce((s,ok,i)=>ok?s+persons[i].ratio:s,0);
+    exp.present.forEach((ok,i)=>{if(ok)bal[i]-=exp.amount*(persons[i].ratio/prs);});
+  });
+
+  // balance grid
+  const balGrid=persons.map((p,i)=>{
+    const b=Math.round(bal[i]);
+    const cls=b>0?'pos':b<0?'neg':'zero';
+    const sign=b>0?'+':'';
+    const lbl=b>0?'受け取り':b<0?'支払い':'±0';
+    return `<div class="bal-item ${cls}">
+      <div class="bi-name"><span class="person-badge" style="background:${c(i)}">${L(i)}</span>${esc(p.label)}</div>
+      <div class="bi-amt">${sign}${b.toLocaleString()}</div>
+      <div class="bi-lbl">${lbl}</div>
+    </div>`;
+  }).join('');
+
+  // settlements
+  const settlements=calcSettle([...bal]);
+  const settleHtml=settlements.length===0
+    ?'<div class="empty" style="padding:16px 0"><span style="font-size:2rem">🎉</span><p style="margin-top:8px">精算不要です！</p></div>'
+    :settlements.map(s=>`
+      <div class="settle">
+        <div class="sf">
+          <span class="person-badge" style="background:${c(s.from)}">${L(s.from)}</span>
+          <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(persons[s.from].label)}</span>
+        </div>
+        <div class="sa">
+          <span class="sa-arrow">→</span>
+          <span class="sa-amt">${s.amount.toLocaleString()}円</span>
+        </div>
+        <div class="st">
+          <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:right">${esc(persons[s.to].label)}</span>
+          <span class="person-badge" style="background:${c(s.to)}">${L(s.to)}</span>
+        </div>
+      </div>`).join('');
+
+  // debtor cards
+  const byDebtor={};
+  settlements.forEach(s=>{
+    if(!byDebtor[s.from])byDebtor[s.from]={payments:[],total:0};
+    byDebtor[s.from].payments.push(s);
+    byDebtor[s.from].total+=s.amount;
+  });
+  const debtorCards=Object.entries(byDebtor).map(([fi,d])=>{
+    const fi2=+fi;const p=persons[fi2];
+    const rows=d.payments.map(s=>`
+      <div class="debt-row">
+        <div class="debt-row-left">
+          <span class="person-badge" style="background:${c(s.to)}">${L(s.to)}</span>
+          <span>${esc(persons[s.to].label)}</span>
+          <span style="color:var(--muted);font-size:.8rem">へ</span>
+        </div>
+        <span class="debt-amt">${s.amount.toLocaleString()}円</span>
+      </div>`).join('');
+    return `<div class="debtor-card">
+      <div class="debtor-header">
+        <span class="person-badge" style="background:${c(fi2)};width:28px;height:28px;font-size:.82rem">${L(fi2)}</span>
+        <span class="debtor-name">${esc(p.label)}</span>
+        <span class="debtor-total">計 ${d.total.toLocaleString()}円</span>
+      </div>${rows}
+    </div>`;
+  }).join('');
+
+  area.innerHTML=`
+    <div class="card">
+      <div class="total-bar">
+        <div><div class="tl">合計支出</div><div class="tv">${total.toLocaleString()}<small>円</small></div></div>
+        <div style="text-align:right"><div class="tl">参加人数</div><div class="tv">${count}<small>人</small></div></div>
+      </div>
+      <div class="sec-lbl">各自の収支</div>
+      <div class="bal-grid">${balGrid}</div>
+    </div>
+    <div class="card">
+      <div class="sec-lbl">送金プラン（${settlements.length}件）</div>
+      ${settleHtml}
+    </div>
+    ${Object.keys(byDebtor).length>0?`<div class="card">
+      <div class="sec-lbl">💸 自分はいくら渡せばいい？</div>
+      <p style="font-size:.8rem;color:var(--text2);margin-bottom:12px">借金がある人ごとの支払い先まとめ</p>
+      ${debtorCards}
+    </div>`:''}`;
+}
+
+function calcSettle(bal){
+  const pos=[],neg=[];
+  bal.forEach((b,i)=>{const r=Math.round(b);if(r>0)pos.push({i,b:r});if(r<0)neg.push({i,b:-r});});
+  pos.sort((a,b)=>b.b-a.b);neg.sort((a,b)=>b.b-a.b);
+  const res=[];let pi=0,ni=0;
+  while(pi<pos.length&&ni<neg.length){
+    const p=pos[pi],n=neg[ni];const amt=Math.min(p.b,n.b);
+    if(amt>=1)res.push({from:n.i,to:p.i,amount:amt});
+    p.b-=amt;n.b-=amt;if(p.b<1)pi++;if(n.b<1)ni++;
+  }
+  return res;
+}
+
+// ── Reset ──
+function doReset(){
+  if(!confirm('全データをリセットしますか？'))return;
+  mode=null;coordName='';count=3;persons=[];expenses=[];setupDone=false;
+  _coordCount=3;_ratioCount=3;
+  ['mc-coord','mc-ratio'].forEach(id=>document.getElementById(id).classList.remove('sel'));
+  ['setup-coord','setup-ratio','setup-done'].forEach(id=>document.getElementById(id).style.display='none');
+  document.getElementById('coordName').value='';
+  document.getElementById('coordCount').textContent='3';
+  document.getElementById('ratioCount').textContent='3';
+  localStorage.removeItem('wk6');
+  renderAddBar();renderExpenses();renderResult();updBadge();updHeaderBadge();
+  showToast('リセットしました');
+}
+
+// ── Toast ──
+let _tt;
+function showToast(msg){
+  let el=document.getElementById('_t');
+  if(!el){
+    el=document.createElement('div');el.id='_t';
+    el.style.cssText='position:fixed;bottom:calc(var(--tab)+env(safe-area-inset-bottom)+16px);left:50%;'+
+      'transform:translateX(-50%) translateY(16px);background:#0f172a;color:#fff;'+
+      'padding:11px 22px;border-radius:28px;font-size:.88rem;font-weight:700;z-index:999;'+
+      'opacity:0;transition:opacity .2s,transform .2s;pointer-events:none;white-space:nowrap;'+
+      'max-width:90vw;box-shadow:0 6px 20px rgba(0,0,0,.2);';
+    document.body.appendChild(el);
+  }
+  el.textContent=msg;
+  el.style.opacity='1';el.style.transform='translateX(-50%) translateY(0)';
+  clearTimeout(_tt);
+  _tt=setTimeout(()=>{el.style.opacity='0';el.style.transform='translateX(-50%) translateY(16px)';},2300);
+}
+
+function esc(s){return String(s??'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;')}
+
+// ── Init ──
+document.getElementById('expDesc').addEventListener('keydown',e=>{if(e.key==='Enter')document.getElementById('expAmt').focus()});
+document.getElementById('expAmt').addEventListener('keydown',e=>{if(e.key==='Enter')addExpense()});
+
+load();
+if(mode){
+  selectMode(mode);
+  if(setupDone){
+    if(mode==='coordinator'){
+      _coordCount=count;
+      document.getElementById('coordCount').textContent=count;
+      document.getElementById('coordName').value=coordName;
+    } else {
+      _ratioCount=count;
+      document.getElementById('ratioCount').textContent=count;
+    }
+    renderSetupDone();renderAddBar();renderPresenceChips();renderPayerChips();
+  }
+}
+renderExpenses();renderResult();updBadge();updHeaderBadge();
+</script>
+</body>
+</html>
